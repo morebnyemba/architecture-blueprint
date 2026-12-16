@@ -26,7 +26,7 @@ Do the phases in order. Each one feeds the next: a benchmark without numbers is 
 
 ## Scripts: use them rather than doing the work by hand
 
-Mechanical work goes to scripts in `scripts/` (Python 3.8+, stdlib only, no installs). They're faster, they don't make arithmetic slips, and their output costs far fewer tokens than reading files yourself. Run them from the skill directory or by absolute path. Every script supports `--help`.
+Mechanical work goes to scripts in `scripts/` (Python 3.8+, stdlib only, no installs). They're faster, they don't make arithmetic slips, and their output costs far fewer tokens than reading files yourself. Run them from the skill directory or by absolute path. Every script supports `--help`. The examples say `python`; use whichever interpreter the machine has: `python3` on macOS and most Linux, `py -3` on Windows when `python` opens the Microsoft Store or isn't found. Quote paths that contain spaces (common under `C:\Users\…`).
 
 | Script | Phase | Replaces |
 |---|---|---|

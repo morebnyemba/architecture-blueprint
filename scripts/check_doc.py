@@ -21,6 +21,12 @@ import re
 import sys
 from pathlib import Path
 
+# Windows: a piped stdout uses the ANSI code page (cp1252), which cannot encode the
+# symbols these scripts print (× ≈ → § ✅). Agents read the output as UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 REQUIRED_SECTIONS = [
     (0, "Intake Record"), (1, "Executive Summary"), (2, "Context and Scope"), (3, "Requirements"),
     (4, "Reference Architecture Benchmark"), (5, "Architecture Overview"), (6, "Key Flows"),
@@ -96,7 +102,7 @@ def main() -> int:
     args = ap.parse_args()
 
     path = Path(args.doc)
-    raw = path.read_text(encoding="utf-8")
+    raw = path.read_text(encoding="utf-8-sig")
     prose, code_blocks = strip_code(raw)
     errors, warnings = [], []
     # Sections live in prose; code blocks contain the intake YAML, mermaid, etc.
@@ -226,7 +232,7 @@ def main() -> int:
     adr_dir = path.parent / "adr"
     if adr_dir.is_dir():
         for f in sorted(adr_dir.glob("*.md")):
-            t = f.read_text(encoding="utf-8")
+            t = f.read_text(encoding="utf-8-sig")
             if re.search(r"\*\*Decision\*\*:\s*\n", t) or re.search(r"^\s*1\.\s*$", t, re.M):
                 errors.append(f"adr/{f.name}: stub not filled in")
 

@@ -17,6 +17,12 @@ from __future__ import annotations
 import argparse
 import sys
 
+# Windows: a piped stdout uses the ANSI code page (cp1252), which cannot encode the
+# symbols these scripts print (× ≈ → § ✅). Agents read the output as UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 SECONDS_PER_DAY = 86_400
 MINUTES_PER_MONTH = 30 * 24 * 60
 MINUTES_PER_YEAR = 365 * 24 * 60

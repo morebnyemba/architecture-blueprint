@@ -21,6 +21,12 @@ import re
 import sys
 from pathlib import Path
 
+# Windows: a piped stdout uses the ANSI code page (cp1252), which cannot encode the
+# symbols these scripts print (× ≈ → § ✅). Agents read the output as UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 REF_DIR = Path(__file__).resolve().parent.parent / "references"
 
 CATALOG_SHAPES = {
@@ -60,7 +66,7 @@ def split_csv(v):
 
 
 def cmd_catalog(args) -> int:
-    text = (REF_DIR / "reference-architectures.md").read_text(encoding="utf-8")
+    text = (REF_DIR / "reference-architectures.md").read_text(encoding="utf-8-sig")
     parts = sections(text, 2)
     shapes = split_csv(args.shapes)
     bad = [s for s in shapes if s not in CATALOG_SHAPES]
@@ -82,7 +88,7 @@ def cmd_catalog(args) -> int:
 
 
 def cmd_hosting(args) -> int:
-    text = (REF_DIR / "hosting-profiles.md").read_text(encoding="utf-8")
+    text = (REF_DIR / "hosting-profiles.md").read_text(encoding="utf-8-sig")
     parts = sections(text, 2)
     out = ["> Platform limits change; anything marked [VERIFY] must be checked against current vendor docs.\n"]
     seen = set()
@@ -112,7 +118,7 @@ def cmd_hosting(args) -> int:
 
 def cmd_list(_args) -> int:
     for fname in ("reference-architectures.md", "hosting-profiles.md"):
-        text = (REF_DIR / fname).read_text(encoding="utf-8")
+        text = (REF_DIR / fname).read_text(encoding="utf-8-sig")
         print(f"## {fname}")
         for title, body in sections(text, 2):
             subs = [t for t, _ in sections(body, 3)]

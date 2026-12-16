@@ -37,6 +37,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Windows: a piped stdout uses the ANSI code page (cp1252), which cannot encode the
+# symbols these scripts print (× ≈ → § ✅). Agents read the output as UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 sys.dont_write_bytecode = True  # don't litter the skill folder with __pycache__
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_doc import section_bodies, strip_code  # noqa: E402
@@ -388,7 +394,7 @@ class Writer:
 
     def write(self, rel: str, text: str):
         p = self.root / rel
-        old = p.read_text(encoding="utf-8") if p.exists() else None
+        old = p.read_text(encoding="utf-8-sig") if p.exists() else None
         if old == text:
             self.log.append(f"unchanged  {rel}")
             return
@@ -399,7 +405,7 @@ class Writer:
 
     def read(self, rel: str) -> str:
         p = self.root / rel
-        return p.read_text(encoding="utf-8") if p.exists() else ""
+        return p.read_text(encoding="utf-8-sig") if p.exists() else ""
 
 
 def main() -> int:
@@ -431,14 +437,14 @@ def main() -> int:
 
     if not args.skip_check:
         chk = subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("check_doc.py")), str(doc_path),
-                              "--min-adrs", str(args.min_adrs)], capture_output=True, text=True)
+                              "--min-adrs", str(args.min_adrs)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if chk.returncode != 0:
             print("Refusing to hand off: check_doc.py reports errors. Agents would inherit them.\n"
                   "Fix the document (or pass --skip-check deliberately).\n", file=sys.stderr)
             print(chk.stdout.split("## Warnings")[0].strip(), file=sys.stderr)
             return 1
 
-    doc = doc_path.read_text(encoding="utf-8")
+    doc = doc_path.read_text(encoding="utf-8-sig")
     m = re.search(r"^# (.+?)(?::\s*Architecture Blueprint)?\s*$", doc, re.M)
     title = m.group(1).strip() if m else doc_path.parent.name
     slug = doc_path.parent.name if doc_path.parent.name != "architecture" else re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")

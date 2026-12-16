@@ -22,6 +22,12 @@ import re
 import sys
 from pathlib import Path
 
+# Windows: a piped stdout uses the ANSI code page (cp1252), which cannot encode the
+# symbols these scripts print (× ≈ → § ✅). Agents read the output as UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 SKILL_DIR = Path(__file__).resolve().parent.parent
 TEMPLATE = SKILL_DIR / "assets" / "architecture-doc-template.md"
 
@@ -67,7 +73,7 @@ def to_yaml(obj, indent: int = 0) -> str:
 
 def load_intake(value: str) -> dict:
     p = Path(value)
-    raw = p.read_text(encoding="utf-8") if p.is_file() else value
+    raw = p.read_text(encoding="utf-8-sig") if p.is_file() else value
     data = json.loads(raw)
     return data.get("intake", data)
 
@@ -90,7 +96,7 @@ def main() -> int:
         return 1
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    text = TEMPLATE.read_text(encoding="utf-8")
+    text = TEMPLATE.read_text(encoding="utf-8-sig")
     intake = load_intake(args.intake) if args.intake else {}
     types = intake.get("engagement_types") or []
 

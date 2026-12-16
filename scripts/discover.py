@@ -20,6 +20,12 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+# Windows: a piped stdout uses the ANSI code page (cp1252), which cannot encode the
+# symbols these scripts print (× ≈ → § ✅). Agents read the output as UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 SKIP_DIRS = {
     ".git", "node_modules", ".venv", "venv", "env", "__pycache__", ".next", "dist",
     "build", ".turbo", ".cache", "coverage", "staticfiles", "static_root", ".mypy_cache",

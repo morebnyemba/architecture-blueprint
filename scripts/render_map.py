@@ -27,6 +27,12 @@ import re
 import sys
 from pathlib import Path
 
+# Windows: a piped stdout uses the ANSI code page (cp1252), which cannot encode the
+# symbols these scripts print (× ≈ → § ✅). Agents read the output as UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -134,7 +140,7 @@ def build(doc: str, doc_rel: str, doc_path: Path):
     tj = doc_path.parent / "tasks.json"
     if tj.is_file():
         try:
-            status = {t["id"]: t.get("status", "todo") for t in json.loads(tj.read_text(encoding="utf-8")).get("tasks", [])}
+            status = {t["id"]: t.get("status", "todo") for t in json.loads(tj.read_text(encoding="utf-8-sig")).get("tasks", [])}
         except (json.JSONDecodeError, AttributeError):
             pass
     task_out = []
@@ -221,7 +227,7 @@ def main() -> int:
     if not doc_path.is_file():
         print(f"error: {doc_path} not found", file=sys.stderr)
         return 2
-    doc = doc_path.read_text(encoding="utf-8")
+    doc = doc_path.read_text(encoding="utf-8-sig")
     try:
         root = doc_path.parents[3] if doc_path.parents[1].name == "architecture" else doc_path.parent
         doc_rel = doc_path.relative_to(root).as_posix()
@@ -238,7 +244,7 @@ def main() -> int:
         print(json.dumps(data, indent=2, ensure_ascii=False))
         return 0
 
-    html = VIEWER.read_text(encoding="utf-8")
+    html = VIEWER.read_text(encoding="utf-8-sig")
     marker = "/*__MAP_DATA__*/"
     if marker not in html:
         print(f"error: viewer template missing {marker}", file=sys.stderr)

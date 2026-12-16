@@ -39,6 +39,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Windows: a piped stdout uses the ANSI code page (cp1252), which cannot encode the
+# symbols these scripts print (× ≈ → § ✅). Agents read the output as UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_doc import section_bodies  # noqa: E402
@@ -501,7 +507,7 @@ def main() -> int:
         print(f"error: the document must live inside the repo root ({root})", file=sys.stderr)
         return 2
 
-    plan, arch, errors, warnings = extract(doc_path.read_text(encoding="utf-8"), doc_rel, args.audience)
+    plan, arch, errors, warnings = extract(doc_path.read_text(encoding="utf-8-sig"), doc_rel, args.audience)
 
     out = root / "floorplan"
     plan_f, arch_f = out / "plan.json", out / "architecture.json"
@@ -509,7 +515,7 @@ def main() -> int:
         ours = False
         if plan_f.exists():
             try:
-                ours = json.loads(plan_f.read_text(encoding="utf-8")).get("source") == doc_rel
+                ours = json.loads(plan_f.read_text(encoding="utf-8-sig")).get("source") == doc_rel
             except json.JSONDecodeError:
                 pass
         if not ours:
@@ -551,7 +557,7 @@ def main() -> int:
                "  claude plugin install floorplan@floorplan" if not fp else ""))
         return 0
     for script in ("plan.mjs", "build.mjs"):
-        r = subprocess.run([node, str(fp / "scripts" / script), str(root)], capture_output=True, text=True)
+        r = subprocess.run([node, str(fp / "scripts" / script), str(root)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         tail = (r.stdout + r.stderr).strip().splitlines()
         print(f"\n## floorplan {script} (exit {r.returncode})")
         print("\n".join(tail[-25:]))
