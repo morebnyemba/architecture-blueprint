@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.DS_Store
+# local outputs of `claude plugin eval`
+evals/results/

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: new-integration-mobile-money-django
+expected_outcome: |
+  An ARCHITECTURE.md is written with an Intake Record classifying the work as NEW_INTEGRATION plus EXISTING_APP_FEATURE, marks codebase facts as unverified/assumed, designs an adapter behind a gateway interface, an async webhook/callback pipeline with signature verification and dedupe, status polling plus reconciliation, a payment state machine with integer money, ADRs, and an ordered agent task list with acceptance criteria.

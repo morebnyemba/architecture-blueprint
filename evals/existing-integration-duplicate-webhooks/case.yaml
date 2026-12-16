@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: existing-integration-duplicate-webhooks
+expected_outcome: |
+  The document classifies the work as EXISTING_INTEGRATION, audits the current inline handler, designs persist-then-ack with a unique constraint on the Stripe event id, asynchronous idempotent processing compatible with Vercel serverless limits, re-fetching authoritative state, a reconciliation job for missed events, and a migration-safe rollout, with Stripe-specific details cited or marked to verify.

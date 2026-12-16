@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: new-app-pushback-microservices
+expected_outcome: |
+  The skill challenges the 8-microservice/Kubernetes/Kafka plan using quantified load (≈2k users) and cautionary references such as Segment or Prime Video, recommends a simpler architecture (e.g. modular monolith with worker tier and outbox) with explicit evolution triggers, keeps the Next.js + Django constraint, includes a double-entry ledger for money, and writes a full architecture document with benchmark matrix, ADRs and agent task plan.
