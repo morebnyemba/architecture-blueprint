@@ -56,7 +56,13 @@ METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE", "CALL", "ANY"}
 DATASTORE_TYPES = ("data", "database", "datastore", "db", "cache", "storage", "store", "queue", "broker", "bucket")
 ID_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
 # alt/else branch conditions that describe a failure path; those branches are left out of guided flows
-FAILURE = re.compile(r"time ?out|fail|error|reject|invalid|duplicate|retry|down|unavailable|expired|denied|declin|4\d\d|5\d\d|exception|mismatch", re.I)
+def rel(p: str) -> str:
+    """Repo-relative path: drop a leading ./ or /, keep dotfiles such as .env.example."""
+    return re.sub(r"^(?:\./|/)+", "", p.strip())
+
+
+FAILURE = re.compile(r"time ?out|fail|error|reject|invalid|duplicate|retry|down|unavailable|expired|denied|declin|4\d\d|5\d\d|exception|mismatch"
+                     r"|missing|wrong|bad\b|unauthori[sz]|forbidden|not (?:found|paid|verified|allowed|valid)|cancel|abort|refus|blocked|conflict|stale|unsigned|tamper|exceed|insufficient", re.I)
 
 
 # ------------------------------------------------------------------ helpers
@@ -85,7 +91,7 @@ def none_like(s: str) -> bool:
 
 
 def glob_to_regex(g: str) -> re.Pattern:
-    g = g.strip().strip("`").lstrip("./")
+    g = rel(g.strip().strip("`"))
     has_wild = any(c in g for c in "*?{")
     out, i = [], 0
     while i < len(g):
@@ -120,7 +126,7 @@ def glob_to_regex(g: str) -> re.Pattern:
 
 
 def literal_prefix(g: str) -> int:
-    m = re.match(r"[^*?{\[]*", g.strip().lstrip("./"))
+    m = re.match(r"[^*?{\[]*", rel(g))
     return len(m.group(0)) if m else 0
 
 
@@ -280,7 +286,7 @@ def extract(doc: str, doc_rel: str, audience: str):
         errors.append("§5.7 file plan table (Path, Name, Description, Screen, Uses, Calls, Talks to) not found")
     files = []
     for r in frows:
-        p = clean(cell(r, fh, "path")).lstrip("./")
+        p = rel(clean(cell(r, fh, "path")))
         if not p:
             continue
         f = {"path": p, "name": clean(cell(r, fh, "name")) or p.rsplit("/", 1)[-1],
@@ -288,7 +294,7 @@ def extract(doc: str, doc_rel: str, audience: str):
         scr = clean(cell(r, fh, "screen"))
         if scr.startswith("/"):
             f["screen"] = scr
-        uses = [u.lstrip("./") for u in split_list(cell(r, fh, "uses")) if not none_like(u)]
+        uses = [rel(u) for u in split_list(cell(r, fh, "uses")) if not none_like(u)]
         if uses:
             f["uses"] = uses
         calls = [c for c in split_list(cell(r, fh, "calls")) if not none_like(c)]
@@ -396,16 +402,33 @@ def extract(doc: str, doc_rel: str, audience: str):
 
     # Assumptions and questions
     assumptions, questions = [], []
-    in_code = False
-    for line in doc.splitlines():
-        if line.strip().startswith("```"):
-            in_code = not in_code; continue
-        if in_code or "Markers:" in line:
-            continue
+
+    def prose_lines():
+        """Lines outside code, with section 17 (the register, which repeats markers found elsewhere) last."""
+        in_code, sec, reg = False, None, []
+        for line in doc.splitlines():
+            if line.strip().startswith("```"):
+                in_code = not in_code; continue
+            if in_code or "Markers:" in line:
+                continue
+            hm = re.match(r"^##\s+(\d+)\b", line)
+            if hm:
+                sec = int(hm.group(1))
+            if sec == 17:
+                reg.append(line)
+            else:
+                yield line
+        yield from reg
+
+    def same(a: str, b: str) -> bool:
+        a, b = a.lower(), b.lower()
+        return a == b or (min(len(a), len(b)) >= 12 and (a in b or b in a))
+    for line in prose_lines():
         scan = re.sub(r"`[^`]*`", "", line)
+        scan = re.sub(r"^\s*[-*]?\s*(?:L\d+|intake):\s*", "", scan)  # pasted check_doc output
         if "[ASSUMPTION" in scan:
             t = clean(scan)
-            if t and t not in assumptions:
+            if t and not any(same(t, x) for x in assumptions):
                 assumptions.append(t[:300])
     oq_body = subs.get("17", ("", bodies.get(17, "")))[1]
     qh, qrows = table_in(oq_body, ("question",))
@@ -420,13 +443,12 @@ def extract(doc: str, doc_rel: str, audience: str):
         if q and q.lower() not in seen_q:
             seen_q.add(q.lower())
             questions.append({"question": q, "about": about_for(" | ".join(r))})
-    in_code = False
-    for line in doc.splitlines():
-        if line.strip().startswith("```"):
-            in_code = not in_code; continue
-        if in_code or "Markers:" in line:
-            continue
+    reg_ids = set(re.findall(r"\bOQ-\d+\b", oq_body))
+    for line in prose_lines():
         scan = re.sub(r"`[^`]*`", "", line)
+        scan = re.sub(r"^\s*[-*]?\s*(?:L\d+|intake):\s*", "", scan)
+        if reg_ids & set(re.findall(r"\bOQ-\d+\b", scan)):
+            continue  # a mention of a question already in the section 17 register
         if "[OPEN" in scan:
             q = clean(scan)
             if q and q.lower() not in seen_q and not any(q.lower() in s or s in q.lower() for s in seen_q):

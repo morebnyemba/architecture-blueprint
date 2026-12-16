@@ -114,9 +114,9 @@ def col(header: list[str], *names: str) -> int | None:
 
 def split_list(cell: str) -> list[str]:
     cell = re.sub(r"<br\s*/?>", ",", cell)
-    items = [x.strip().strip("`").strip() for x in re.split(r"[,;\n]", cell)]
-    items = [re.sub(r"\s*\((create|modify|new|edit|update|delete)[^)]*\)\s*$", "", x, flags=re.I) for x in items]
-    return [x for x in items if x.lower() not in NONE_VALUES]
+    items = [re.sub(r"\s*\((create|modify|new|edit|update|delete)[^)]*\)\s*$", "", x.strip(), flags=re.I) for x in re.split(r"[,;\n]", cell)]
+    items = [x.strip().strip("`").strip() for x in items]
+    return [x for x in items if x and x.lower() not in NONE_VALUES]
 
 
 def subsections(doc: str) -> dict[str, tuple[str, str]]:
@@ -155,7 +155,7 @@ def subsections(doc: str) -> dict[str, tuple[str, str]]:
 def clean_title(s: str) -> str:
     """Drop reference tokens (§7.1, ADR-003, FR-2) from a task title; they are kept as metadata."""
     s = re.sub(r"§\s?\d+(?:\.\d+)?|\bADR-\d+\b|\bFR-\d+\b", "", s)
-    s = re.sub(r"\(\s*[,;/]*\s*\)", "", s)
+    s = re.sub(r"\(\s*(?:[,;/&]|and\b|\s)*\)", "", s)
     return re.sub(r"\s{2,}", " ", s).strip(" ,;-–")
 
 

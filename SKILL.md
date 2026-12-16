@@ -119,7 +119,7 @@ This step keeps the benchmark honest. Discord's message store is relevant at a t
 Load the relevant part of the catalog with `python scripts/refs.py catalog --shapes <shapes> [--heavy]`, not the whole file. (`references/reference-architectures.md` is the source.) It's a catalog of documented architectures, organized by **problem shape**, each with its scale context, the pattern that transfers, when *not* to use it, and a source.
 
 1. **Name the brief's problem shape(s)**: money movement and ledgers, real-time fan-out, multi-tenant SaaS, async jobs and workflows, third-party integration, collaborative editing, choice of architecture style, migration.
-2. **Pick 2 to 4 relevant references.** If the brief leans toward microservices, event sourcing, Kubernetes or anything else heavy, include at least one cautionary case (Segment, Prime Video). The point is to show the user the cost side as well as the aspirational side.
+2. **Pick 2 to 4 relevant references.** If the brief leans toward microservices, event sourcing, Kubernetes or anything else heavy, one of them must be a cautionary case (Segment, Prime Video), even if that means a fifth row. The point is to show the user the cost side as well as the aspirational side.
 3. **For each reference, state**: what they built, at what scale and in what year, which pattern **transfers** to this brief, and what **doesn't transfer** at this brief's scale or team size.
 4. **Write the comparison matrix** (the template has the format) and an explicit "We adopt / We reject" list.
 
@@ -157,7 +157,7 @@ Also run `python scripts/refs.py hosting --target <target> --stack <stack> [--hy
 
 Create the skeleton with `scripts/scaffold.py`: write the Intake Record to a JSON file, pass the ADR titles, and the script fills in the template (`assets/architecture-doc-template.md`). Then replace every placeholder. Keep every section heading. When a section doesn't apply, write `N/A: <one-line reason>`, so the agent knows the section was considered and not forgotten. Scale the depth to the brief: a webhook integration might come to 6 pages and a new platform to 30.
 
-**Where to save it**: `docs/architecture/<kebab-slug>/ARCHITECTURE.md`, in the target repo if one exists, otherwise in the current working directory. If there are more than about 5 ADRs, also write them to `docs/architecture/<slug>/adr/NNNN-<title>.md` and link them.
+**Where to save it**: `docs/architecture/<kebab-slug>/ARCHITECTURE.md`, in the target repo if one exists, otherwise in the current working directory. Keep the full ADRs in section 11. Write separate ADR files only if the repo already keeps ADRs as files (for example `docs/adr/`), following its numbering; section 11 stays the source and links to them.
 
 **Write for an agent reader:**
 - **Be concrete**: real file paths, module names, table and column names, environment variable names, endpoint paths, queue and topic names. "A service handles payments" can't be built; "`payments/services/paynow_client.py` wraps the provider behind a `PaymentGateway` protocol" can.
@@ -167,15 +167,15 @@ Create the skeleton with `scripts/scaffold.py`: write the Intake Record to a JSO
 - **Guardrails**: use RFC 2119 MUST / MUST NOT here, because agents need hard lines for invariants (idempotency, money as integer minor units, no PII in logs, migration rules). Keep the rest of the document in plain prose. Section 14 becomes the agents' always-loaded rule file in Phase 7, so keep it to the invariants that matter everywhere (aim for 30 lines or fewer). Task-specific rules belong in that task's acceptance criteria.
 - **The map tables are how the plan gets drawn**: §5.4 (components with ID/Kind/Parent/Paths), §5.6 (external systems), §5.7 (file plan) and §8.1 (endpoint inventory with an access level per endpoint). Fill them for any engagement that adds files or endpoints. They also give the agent an exact list of files and the authorization decision for every endpoint. For a pure infrastructure or migration doc with no new files, write `N/A: <reason>` and skip the visual map.
 - **Task rows must stand alone**: in the task cell, reference the context each task needs as `§7.1`, `§8.3` or `ADR-003`, and list real file paths. Phase 7 builds each task file from those references, so a task with none gets no context.
-- **Markers**: `[ASSUMPTION]` for a guess, `[OPEN]` for a decision the agent must not make alone, `[VERIFY]` for a fact to confirm against the live docs, `[UNVERIFIED]` for what you couldn't inspect. Collect them all again in the final section.
+- **Markers**: `[ASSUMPTION]` for a guess, `[OPEN]` for a decision the agent must not make alone, `[VERIFY]` for a fact to confirm against the live docs, `[UNVERIFIED]` for what you couldn't inspect. Write them bare in the text, as in [ASSUMPTION] Prices are in USD only; the scripts treat a marker inside backticks as a mention and skip it. Give each open question an id in the section 17 table (OQ-1, OQ-2) and mark it `[OPEN]` there; elsewhere refer to it by id, so the map and the review list each question once.
 
-**Review before you present.** Run `python scripts/check_doc.py <doc>` and fix every error; repeat until it exits 0. Paste its marker list into section 17. Then go through the judgment items in `references/review-checklist.md` that the script can't check: the quality of the benchmark, whether the pushback is real, whether decisions follow from the numbers. Don't hand over a document that fails either one and call it finished.
+**Review before you present.** Run `python scripts/check_doc.py <doc>` and fix every error; repeat until it exits 0. Use its marker list to fill section 17: a row for each `[OPEN]` (who decides, by when, what it blocks) and the assumptions that carry the most risk. Section 17 is not scanned for markers, so the register doesn't count itself. Then go through the judgment items in `references/review-checklist.md` that the script can't check: the quality of the benchmark, whether the pushback is real, whether decisions follow from the numbers. Don't hand over a document that fails either one and call it finished.
 
 ---
 
 ## Phase 7: Hand off to the coding agent
 
-A coding agent reads its own instruction files on every turn. It doesn't reliably read a 30-page document. So once `check_doc.py` passes, run:
+A coding agent reads its own instruction files on every turn. It doesn't reliably read a 30-page document. Order: `check_doc.py` until it exits 0, then `handoff.py`, then `render_map.py`. When either of the last two reports a problem in the document, fix the document and re-run `check_doc.py` and that script; never patch the generated files. Once `check_doc.py` passes, run:
 
 ```bash
 python scripts/handoff.py docs/architecture/<slug>/ARCHITECTURE.md [--targets claude,agents,cursor,copilot] [--dry-run]

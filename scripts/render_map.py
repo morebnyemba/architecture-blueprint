@@ -32,7 +32,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from check_doc import section_bodies  # noqa: E402
 from handoff import extract_tasks, task_prompt, waves  # noqa: E402
-from to_floorplan import extract, glob_to_regex, literal_prefix  # noqa: E402
+from to_floorplan import extract, glob_to_regex, literal_prefix, rel  # noqa: E402
 
 VIEWER = HERE.parent / "assets" / "map-viewer.html"
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE", "CALL"}
@@ -67,7 +67,7 @@ def build(doc: str, doc_rel: str, doc_path: Path):
     change = {}
     for m in re.finditer(r"`?([\w./\[\]@-]+\.[\w]+)`?\s*\((create|new|modify|edit|update|change)[^)]*\)",
                          section_bodies(doc).get(13, ""), re.I):
-        change[m.group(1).lstrip("./")] = "new" if m.group(2).lower() in {"create", "new"} else "changed"
+        change[rel(m.group(1))] = "new" if m.group(2).lower() in {"create", "new"} else "changed"
 
     # files: owner is the deepest component whose Paths glob matches (longer literal prefix breaks ties)
     globs = [(n["id"], depth[n["id"]], g, glob_to_regex(g)) for n in nodes for g in n.get("paths", [])]
@@ -164,7 +164,9 @@ def build(doc: str, doc_rel: str, doc_path: Path):
                        "detail": "Choose public, signed-in, team, webhook or internal in §8.1.", "items": [r["id"] for r in no_access]})
     for q in questions:
         review.append({"severity": "medium", "title": "Open question", "detail": q["text"], "items": q["items"]})
-    uncalled = [r for r in routes if r["id"] not in called and r["access"] not in {"webhook", "internal"}]
+    ops_path = re.compile(r"/(?:admin|ops|internal|health\w*|ready\w*|live\w*|metrics|status)\b", re.I)
+    uncalled = [r for r in routes if r["id"] not in called and r["access"] not in {"webhook", "internal"}
+                and not ops_path.search(r["path"])]
     if uncalled:
         review.append({"severity": "medium", "title": f"{len(uncalled)} endpoint(s) nothing calls",
                        "detail": "A screen or service that needs them is missing from §5.7, or they aren't needed.",

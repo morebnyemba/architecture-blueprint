@@ -38,7 +38,7 @@ TYPE_KEYWORDS = {
     "EXISTING_APP_FEATURE": ["convention"],
 }
 PLACEHOLDER = re.compile(r"<(?!!--)(?!/?(?:br|details|summary|sub|sup|kbd|b|i|code)\b)[A-Za-z][^<>\n]{2,80}>")
-MONEY_FLOAT = re.compile(r"\b(amount|price|balance|total|fee|cost)\w*\b[^\n]{0,40}\b(FLOAT|DOUBLE|REAL|FloatField|float)\b", re.I)
+MONEY_FLOAT = re.compile(r"\b(amount|price|balance|total|fee|cost)\w*\b[^\n]{0,40}\b(FLOAT|DOUBLE|REAL|FloatField|float)\b(?![- ](?:entry|spend|charg|pay|count|book|submi))", re.I)
 
 
 def strip_code(text: str) -> tuple[str, list[str]]:
@@ -115,7 +115,10 @@ def main() -> int:
     # 2. Leftover template placeholders (outside code)
     ph = []
     for i, line in enumerate(prose.splitlines(), 1):
-        for m in PLACEHOLDER.finditer(line):
+        for m in PLACEHOLDER.finditer(re.sub(r"`[^`]*`", lambda c: " " * len(c.group(0)), line)):
+            before = line[m.start() - 1] if m.start() else " "
+            if before.isalnum() or before == "_" or "@" in m.group(0) or "://" in m.group(0):
+                continue  # Promise<void>, <ops@example.com>, <https://…> are not template slots
             ph.append(f"L{i}: {m.group(0)}")
     if ph:
         errors.append(f"{len(ph)} unfilled template placeholder(s): " + "; ".join(ph[:12]) + (" …" if len(ph) > 12 else ""))
@@ -139,8 +142,16 @@ def main() -> int:
 
     # 4. Markers
     found = {k: [] for k in MARKERS}
+    sec, reg_rows = None, []
     for i, line in enumerate(prose.splitlines(), 1):
+        hm = re.match(r"^##\s+(\d+)\b", line)
+        if hm:
+            sec = int(hm.group(1))
         scan = re.sub(r"`[^`]*`", "", line)  # markers quoted in inline code are mentions, not markers
+        if sec == 17:
+            # Section 17 is the register: a row that repeats a marker found elsewhere is not a new one.
+            # Rows that exist only here (questions raised in the register itself) still count.
+            reg_rows.append((i, line, scan)); continue
         for k in MARKERS:
             for m in re.finditer(r"\[" + k + r"(?::[^\]]*)?\]", scan):
                 # skip the legend line in the header
@@ -148,6 +159,20 @@ def main() -> int:
                     continue
                 snippet = line.strip()
                 found[k].append(f"L{i}: {snippet[:140]}")
+
+    def core(t: str) -> str:
+        t = re.sub(r"`[^`]*`?", " ", re.sub(r"^\s*[-*|]?\s*(?:L\d+|intake):\s*", "", t))
+        t = re.sub(r"\[(?:" + "|".join(MARKERS) + r")(?::[^\]]*)?\]|[*_|`]", " ", t)
+        return re.sub(r"\s+", " ", t).strip().lower()
+    seen = [core(x.split(": ", 1)[-1]) for k in MARKERS for x in found[k]]
+    for i, line, scan in reg_rows:
+        c = core(scan)
+        if not c or any(len(min(c, s, key=len)) >= 12 and (c in s or s in c) for s in seen):
+            continue
+        for k in MARKERS:
+            if re.search(r"\[" + k + r"(?::[^\]]*)?\]", scan) and "Markers:" not in line:
+                found[k].append(f"L{i}: {line.strip()[:140]}")
+        seen.append(c)
 
     for fence, block in code_blocks:
         if fence.startswith("yaml") and "intake:" in block:
@@ -262,7 +287,7 @@ def main() -> int:
         print("\n".join(f"- {e}" for e in errors) or "- none")
         print(f"\n## Warnings ({len(warnings)})")
         print("\n".join(f"- {w}" for w in warnings) or "- none")
-        print("\n## Markers (paste into section 17)")
+        print("\n## Markers (fill section 17's register from these: each [OPEN] gets a row with who decides; repeats of them there are not counted)")
         for k in MARKERS:
             if found[k]:
                 print(f"### {k}")

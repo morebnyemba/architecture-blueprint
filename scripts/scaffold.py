@@ -10,7 +10,7 @@ Usage:
 --intake  path to a JSON file, or an inline JSON string, holding the intake fields
           (same keys as the Intake Record in references/intake.md, with or without
           the top-level "intake" key).
---adr     comma-separated ADR titles: writes adr/NNNN-<title>.md stubs and links them.
+--adr     comma-separated ADR titles: writes one ADR stub per title into section 11.
 Prints the paths it created. Refuses to overwrite unless --force.
 """
 from __future__ import annotations
@@ -108,19 +108,12 @@ def main() -> int:
     created = [doc]
     titles = [t.strip() for t in args.adr.split(",") if t.strip()]
     if titles:
-        adr_dir = out_dir / "adr"
-        adr_dir.mkdir(exist_ok=True)
-        index = ["| ADR | Title | Status |", "|---|---|---|"]
-        for i, title in enumerate(titles, 1):
-            f = adr_dir / f"{i:04d}-{kebab(title)}.md"
-            if not f.exists() or args.force:
-                f.write_text(
-                    f"# ADR-{i:03d}: {title}\n\n- **Status**: Proposed\n- **Date**: {dt.date.today().isoformat()}\n"
-                    "- **Context**:\n- **Options considered**:\n  1. \n  2. \n  3. \n- **Decision**:\n"
-                    "- **Consequences**:\n  - Positive:\n  - Negative:\n  - Follow-ups:\n", encoding="utf-8")
-                created.append(f)
-            index.append(f"| [ADR-{i:03d}](adr/{f.name}) | {title} | Proposed |")
-        text = re.sub(r"(## 11\. Architecture Decision Records\n)", lambda m: m.group(1) + "\n" + "\n".join(index) + "\n", text, count=1)
+        stubs = "\n".join(
+            f"### ADR-{i:03d}: {title}\n- **Status**: Proposed\n- **Context**:\n- **Options considered**: 1) … 2) … 3) …\n"
+            "- **Decision**:\n- **Consequences** (positive / negative / follow-ups):\n" for i, title in enumerate(titles, 1))
+        text, n = re.subn(r"### ADR-001: <Title>\n.*?(?=\n## 12\.)", lambda _: stubs.rstrip("\n") + "\n", text, count=1, flags=re.S)
+        if not n:
+            print("warning: section 11 placeholder not found; ADR stubs not written", file=sys.stderr)
 
     doc.write_text(text, encoding="utf-8")
     for f in created:
